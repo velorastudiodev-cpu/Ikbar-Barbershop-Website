@@ -135,3 +135,17 @@ test('any Maps link from the CMS becomes an embeddable URL', async () => {
   for (const bad of [null, '', 'not a url', 'https://example.com/x']) assert.match(mapLinks(bad, addr).embed, /output=embed$/)
   assert.match(mapLinks(null, addr).directions, /destination=-6\.9825%2C108\.6185$/)
 })
+
+test('Maps recovers from keyed embeds, incomplete embeds and malformed pasted URLs', async () => {
+  const { mapLinks } = await import('../src/lib/maps.js')
+  const addr = 'Jl. Raya Luragung, Kuningan'
+  const keyed = mapLinks('https://www.google.com/maps/embed/v1/place?key=expired&q=Dinasti%20Barbershop', addr)
+  assert.equal(new URL(keyed.embed).searchParams.get('q'), 'Dinasti Barbershop')
+  assert.equal(new URL(keyed.embed).searchParams.get('output'), 'embed')
+  assert.ok(!keyed.embed.includes('key='))
+  for (const url of ['https://www.google.com/maps/embed', 'https://www.google.com/maps/place/%E0%A4%A']) {
+    assert.equal(new URL(mapLinks(url, addr).embed).searchParams.get('q'), `Dinasti Barbershop, ${addr}`)
+  }
+  assert.equal(mapLinks('<iframe SRC = "https://www.google.com/maps/embed?pb=!1m18&amp;hl=id"></iframe>', addr).embed,
+    'https://www.google.com/maps/embed?pb=!1m18&hl=id')
+})

@@ -1,0 +1,44 @@
+// Run against the built preview; Google Maps is mocked for deterministic recovery checks.
+const {chromium}=require('playwright');
+const assert=require('node:assert/strict');
+const URL=process.env.SITE_URL || 'http://127.0.0.1:5200/';
+(async()=>{
+ const b=await chromium.launch({executablePath:process.env.CHROMIUM_PATH || '/usr/bin/chromium',args:['--no-sandbox']});
+ const p=await b.newPage({viewport:{width:1280,height:900}});
+ const errors=[];p.on('pageerror',e=>errors.push(e.message));
+ await p.route('https://www.google.com/maps**',r=>r.fulfill({status:200,contentType:'text/html',body:'<html><body>Map test</body></html>'}));
+ await p.goto(URL,{waitUntil:'networkidle'});
+ await p.locator('#barber').scrollIntoViewIfNeeded();
+ await p.mouse.move(0,0);await p.waitForTimeout(7000);
+ assert.equal(await p.locator('.barber-slide.is-active h2').textContent(),'AZWAN','Autoplay');
+ const phone=p.locator('.barber-slide.is-active .barber-phone');assert.equal(await phone.getAttribute('href'),'tel:+6285157474836');
+ assert.match(await p.locator('.barber-slide.is-active .btn').getAttribute('href'),/^https:\/\/wa.me\/6285157474836\?text=/);
+ await p.getByRole('button',{name:'Jeda otomatis',exact:true}).click();
+ assert.equal(await p.getByRole('button',{name:'Putar otomatis',exact:true}).count(),1,'Pause control');
+ await p.getByRole('button',{name:'Ikbar Kamil',exact:true}).click();
+ assert.equal(await p.locator('.barber-slide.is-active h2').textContent(),'Ikbar Kamil');
+ await p.waitForTimeout(6500);assert.equal(await p.locator('.barber-slide.is-active h2').textContent(),'Ikbar Kamil','Manual pauses');
+ await p.getByRole('button',{name:'Barber berikutnya',exact:true}).click();await p.waitForTimeout(800);
+ assert.equal(await p.locator('.barber-slide[aria-hidden="true"]').getAttribute('inert'),'');
+ await p.setViewportSize({width:360,height:740});
+ await p.locator('.barber-slides').evaluate(el=>{
+  const touch=(x,y)=>new Touch({identifier:1,target:el,clientX:x,clientY:y});
+  el.dispatchEvent(new TouchEvent('touchstart',{bubbles:true,touches:[touch(280,200)]}));
+  el.dispatchEvent(new TouchEvent('touchend',{bubbles:true,changedTouches:[touch(100,205)]}));
+ });
+ assert.equal(await p.locator('.barber-slide.is-active h2').textContent(),'Ikbar Kamil','Swipe');
+ await p.getByRole('button',{name:'AZWAN',exact:true}).click();await p.waitForTimeout(800);
+ assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth),0,'Mobile overflow');
+ await p.locator('#lokasi').scrollIntoViewIfNeeded();await p.waitForSelector('.map.is-loaded');
+ const frame=await p.locator('.map iframe').elementHandle();await p.getByRole('button',{name:'Muat ulang peta'}).click();
+ assert.equal(await frame.evaluate(el=>el.isConnected),false,'Retry remounts iframe');
+ await p.waitForSelector('.map.is-loaded');
+ await p.emulateMedia({reducedMotion:'reduce'});await p.locator('#barber').scrollIntoViewIfNeeded();
+ assert.equal(await p.getByRole('button',{name:/otomatis/}).count(),0,'Reduced motion disables rotation');
+ assert.deepEqual(errors,[]);
+ const slow=await b.newPage();await slow.route('https://www.google.com/maps**',()=>{});
+ await slow.goto(URL,{waitUntil:'networkidle'});await slow.locator('#lokasi').scrollIntoViewIfNeeded();
+ await slow.getByText('Peta belum tampil.',{exact:false}).waitFor({timeout:15000});
+ assert.equal(await slow.getByRole('link',{name:'Buka di Google Maps'}).isVisible(),true);
+ console.log('PASS: autoplay, manual controls, swipe, pause, reduced motion, AZWAN contacts, mobile layout, Maps load/retry/timeout fallback');await b.close();
+})().catch(e=>{console.error(e);process.exit(1)});

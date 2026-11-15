@@ -131,6 +131,14 @@ h2 em, h1 em { font-style: italic; color: var(--brass-l); }
 .pillars p { margin: 4px 0 0; color: var(--muted); font-size: 15px; }
 
 /* Barber */
+.barber-slides { display: grid; touch-action: pan-y pinch-zoom; }
+.barber-slide { grid-area: 1 / 1; min-width: 0; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .65s ease, visibility .65s; }
+.barber-slide.is-active { opacity: 1; visibility: visible; pointer-events: auto; }
+.barber-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; margin-top: 42px; }
+.barber-controls [aria-pressed='true'] { background: var(--bone); color: var(--ink); }
+.barber-prev { transform: rotate(180deg); }
+.barber-phone { display: flex; align-items: center; gap: 10px; width: fit-content; margin: 24px 0; color: var(--brass); text-decoration: none; }
+
 .barber-grid { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: clamp(36px, 7vw, 100px); align-items: center; }
 .barber-photo { position: relative; margin: 0; }
 .barber-photo img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; object-position: top center; border-radius: 2px; filter: grayscale(.15); }
@@ -257,8 +265,9 @@ h2 em, h1 em { font-style: italic; color: var(--brass-l); }
 .hours td { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
 .hours tr.is-today td { color: var(--bone); font-weight: 700; }
 .map { position: relative; min-height: 460px; border: 1px solid var(--line-2); background: repeating-linear-gradient(0deg, transparent 0 39px, rgba(239, 233, 223, .04) 39px 40px), repeating-linear-gradient(90deg, transparent 0 39px, rgba(239, 233, 223, .04) 39px 40px), var(--ink-2); }
-.map iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; opacity: 0; transition: opacity .5s; filter: grayscale(.4) invert(.9) hue-rotate(180deg); }
-.map.is-loaded iframe { opacity: 1; }
+.map iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; opacity: 0; pointer-events: none; transition: opacity .5s; filter: grayscale(.4) invert(.9) hue-rotate(180deg); }
+.map.is-loaded iframe { opacity: 1; pointer-events: auto; }
+.map.is-loaded .map-cover { visibility: hidden; }
 .map-cover { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 28px; text-align: center; }
 .map-cover > .icon { color: var(--brass); }
 .map-cover p { max-width: 34ch; margin: 0; color: var(--muted); font-size: 15px; }

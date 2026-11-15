@@ -5,14 +5,16 @@
 export const SHOP_COORDS = '-6.9825,108.6185'
 
 // maps.google.<tld>/... or (www.)google.<tld>/maps/...
-const isGoogleMaps = (u) => /^maps\.google\.[a-z.]+$/.test(u.hostname) || (/^(www\.)?google\.[a-z.]+$/.test(u.hostname) && u.pathname.startsWith('/maps'))
+const isGoogleMaps = (u) => /^https?:$/.test(u.protocol) && (/^maps\.google\.[a-z.]+$/.test(u.hostname) || (/^(www\.)?google\.[a-z.]+$/.test(u.hostname) && /^\/maps(?:\/|$)/.test(u.pathname)))
 
 /** Best search query hidden in a Maps URL: ?q=, a /place/<name>/ path, or @lat,lng coordinates. */
 function queryFrom(u) {
   const q = u.searchParams.get('q') || u.searchParams.get('query') || u.searchParams.get('destination')
   if (q) return q
   const place = u.pathname.match(/\/place\/([^/]+)/)
-  if (place) return decodeURIComponent(place[1].replace(/\+/g, ' '))
+  if (place) {
+    try { return decodeURIComponent(place[1].replace(/\+/g, ' ')) } catch { return null }
+  }
   const at = u.pathname.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/)
   return at ? `${at[1]},${at[2]}` : null
 }
@@ -25,17 +27,20 @@ function queryFrom(u) {
 export function mapLinks(cmsUrl, address) {
   let u = null
   // Google's "Sematkan peta" gives a whole <iframe src="..."> snippet; people often paste that instead of a link.
-  const raw = String(cmsUrl || '').match(/src=["']([^"']+)["']/)?.[1]?.replace(/&amp;/g, '&') || cmsUrl
+  const input = String(cmsUrl || '').trim()
+  const raw = (input.match(/\bsrc\s*=\s*["']([^"']+)["']/i)?.[1] || input).replace(/&amp;/g, '&')
   try { u = raw ? new URL(raw) : null } catch { u = null }
   const fallbackQuery = `Dinasti Barbershop, ${address}`
 
   // Official embed codes (".../maps/embed?pb=...") already work in an iframe.
-  if (u && isGoogleMaps(u) && u.pathname.startsWith('/maps/embed')) {
+  // Only preserve the keyless "Share > Embed a map" format. /embed/v1 URLs
+  // can fail when an API key expires or its billing/referrer restrictions change.
+  if (u && isGoogleMaps(u) && /^\/maps\/embed\/?$/.test(u.pathname) && u.searchParams.get('pb')) {
     return { embed: `https://www.google.com${u.pathname}${u.search}`, open: searchUrl(fallbackQuery), directions: directionsUrl(SHOP_COORDS) }
   }
   const query = (u && isGoogleMaps(u) && queryFrom(u)) || fallbackQuery
   // Short share links (maps.app.goo.gl) cannot be read here, but they open fine in a new tab.
-  const shareLink = u && /^(maps\.app\.goo\.gl|goo\.gl)$/.test(u.hostname) ? u.href : null
+  const shareLink = u && /^https?:$/.test(u.protocol) && /^(maps\.app\.goo\.gl|goo\.gl)$/.test(u.hostname) ? u.href : null
   return {
     embed: `https://www.google.com/maps?q=${encodeURIComponent(query)}&z=17&hl=id&output=embed`,
     open: shareLink || searchUrl(query),

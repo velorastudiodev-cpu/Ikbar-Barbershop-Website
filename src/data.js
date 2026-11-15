@@ -5,6 +5,13 @@
 //   site_content(section in lokasi | kontak | barber | about | video, content jsonb)
 import { toDinasti } from './lib/brand.js'
 
+export const AZWAN = {
+  wa: '6285157474836',
+  phoneLabel: '+62 851-5747-4836',
+  message: 'Halo Azwan, boleh tanya-tanya soal potongan rambut yang cocok buat saya?',
+  photo: '/assets/barber-azwan.jpg',
+}
+
 export const FALLBACK = {
   wa: '6283110071825',
   ig: 'dinasti.barbershop',

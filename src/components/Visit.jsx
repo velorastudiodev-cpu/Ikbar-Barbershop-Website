@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { waLink } from '../data.js'
+import { AZWAN, waLink } from '../data.js'
 import { useSite } from '../site.js'
 import { DAY_NAMES, parseDays } from '../lib/hours.js'
 import { mapLinks } from '../lib/maps.js'
@@ -8,20 +8,56 @@ import { NAV } from './Top.jsx'
 
 const prettyWa = (n) => '+' + n.replace(/^62/, '62 ').replace(/(\d{3})(\d{4})(\d{3,5})$/, '$1-$2-$3')
 
-export function Location() {
-  const { address, mapsUrl, hours, wa, ig } = useSite()
-  const now = useNow()
-  const [showMap, setShowMap] = useState(false), [mapLoaded, setMapLoaded] = useState(false)
+function LocationMap({ address, links }) {
+  const [showMap, setShowMap] = useState(false)
+  const [status, setStatus] = useState('loading')
+  const [attempt, setAttempt] = useState(0)
   const mapRef = useRef(null)
-  const todayName = now ? DAY_NAMES[now.day] : null
-  const links = mapLinks(mapsUrl, address)
 
-  // Load the map as the visitor approaches it: no click needed, and it never weighs on the first paint.
   useEffect(() => {
+    if (!('IntersectionObserver' in window)) { setShowMap(true); return }
     const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setShowMap(true); io.disconnect() } }, { rootMargin: '400px 0px' })
     if (mapRef.current) io.observe(mapRef.current)
     return () => io.disconnect()
   }, [])
+
+  useEffect(() => {
+    if (!showMap || status !== 'loading') return
+    const timer = setTimeout(() => setStatus('slow'), 12000)
+    return () => clearTimeout(timer)
+  }, [showMap, status, attempt])
+
+  const retry = () => { setStatus('loading'); setAttempt(value => value + 1); setShowMap(true) }
+  return (
+    <div className="map-col" data-reveal>
+      <div className={`map ${status === 'loaded' ? 'is-loaded' : ''}`} ref={mapRef}>
+        <div className="map-cover" aria-hidden={status === 'loaded'}>
+          <Icon name="pin" size={34} />
+          <p>{address}</p>
+          <p role="status">{showMap && (status === 'slow' ? 'Peta belum tampil. Coba muat ulang atau buka di Google Maps.' : status === 'loading' ? 'Memuat peta…' : '')}</p>
+          {!showMap && <button className="btn btn-brass btn-sm" onClick={() => setShowMap(true)}>Tampilkan peta</button>}
+        </div>
+        {showMap && (
+          <iframe key={attempt} title="Peta lokasi Dinasti Barbershop di Luragung, Kuningan" src={links.embed}
+            referrerPolicy="no-referrer-when-downgrade" allowFullScreen
+            onLoad={() => setStatus('loaded')} onError={() => setStatus('slow')} />
+        )}
+      </div>
+      <div className="map-actions">
+        <a className="btn btn-brass btn-sm" href={links.directions} target="_blank" rel="noopener noreferrer"><Icon name="pin" size={16} /> Rute ke sini</a>
+        <a className="btn btn-ghost btn-sm" href={links.open} target="_blank" rel="noopener noreferrer">Buka di Google Maps <Icon name="arrow" size={14} /></a>
+        {/* Cross-origin iframe errors can also fire onLoad, so recovery stays available. */}
+        {showMap && <button type="button" className="btn btn-ghost btn-sm" onClick={retry}>Muat ulang peta</button>}
+      </div>
+    </div>
+  )
+}
+
+export function Location() {
+  const { address, mapsUrl, hours, wa, ig } = useSite()
+  const now = useNow()
+  const todayName = now ? DAY_NAMES[now.day] : null
+  const links = mapLinks(mapsUrl, address)
 
   return (
     <section className="section location" id="lokasi" aria-labelledby="location-title">
@@ -31,6 +67,7 @@ export function Location() {
           <ul className="contact-list" data-reveal>
             <li><Icon name="pin" /><div><h3>Alamat</h3><address>{address}</address></div></li>
             <li><Icon name="phone" /><div><h3>WhatsApp</h3><a href={waLink(wa, 'Halo Dinasti')} target="_blank" rel="noopener noreferrer">{prettyWa(wa)}</a></div></li>
+            <li><Icon name="phone" /><div><h3>AZWAN</h3><a href={`tel:+${AZWAN.wa}`}>{AZWAN.phoneLabel}</a><a href={waLink(AZWAN.wa, AZWAN.message)} target="_blank" rel="noopener noreferrer">TANYA AZWAN <Icon name="arrow" size={14} /></a></div></li>
             <li><Icon name="ig" /><div><h3>Instagram</h3><a href={`https://www.instagram.com/${ig}/`} target="_blank" rel="noopener noreferrer">@{ig}</a></div></li>
           </ul>
           <div className="hours" data-reveal>
@@ -50,24 +87,7 @@ export function Location() {
             </table>
           </div>
         </div>
-        <div className="map-col" data-reveal>
-          <div className={`map ${mapLoaded ? 'is-loaded' : ''}`} ref={mapRef}>
-            {/* The address card sits under the iframe, so a blocked or slow map still leaves a usable card. */}
-            <div className="map-cover">
-              <Icon name="pin" size={34} />
-              <p>{address}</p>
-              {!showMap && <button className="btn btn-brass btn-sm" onClick={() => setShowMap(true)}>Tampilkan peta</button>}
-            </div>
-            {showMap && (
-              <iframe title="Peta lokasi Dinasti Barbershop di Luragung, Kuningan" src={links.embed} loading="lazy"
-                referrerPolicy="no-referrer-when-downgrade" allowFullScreen onLoad={() => setMapLoaded(true)} />
-            )}
-          </div>
-          <div className="map-actions">
-            <a className="btn btn-brass btn-sm" href={links.directions} target="_blank" rel="noopener noreferrer"><Icon name="pin" size={16} /> Rute ke sini</a>
-            <a className="btn btn-ghost btn-sm" href={links.open} target="_blank" rel="noopener noreferrer">Buka di Google Maps <Icon name="arrow" size={14} /></a>
-          </div>
-        </div>
+        <LocationMap key={links.embed} address={address} links={links} />
       </div>
     </section>
   )
